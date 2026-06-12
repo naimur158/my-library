@@ -1,0 +1,834 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f766e" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0b1220" media="(prefers-color-scheme: dark)">
+<meta name="description" content="My Library — personal book collection tracker. Works offline, data stays on your device.">
+<title>My Library</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<style>
+  :root{
+    --bg:#f4f6f8; --card:#ffffff; --text:#16212c; --muted:#5b6b7b;
+    --accent:#0f766e; --accent-contrast:#ffffff; --accent-soft:#e3f2f0;
+    --border:#e3e8ee; --chip:#eef2f6; --danger:#dc2626;
+    --st-not:#64748b;  --st-not-bg:#eef2f6;
+    --st-read:#b45309; --st-read-bg:#fdf0d2;
+    --st-done:#047857; --st-done-bg:#d5f5e5;
+    --shadow:0 1px 3px rgba(15,23,42,.08), 0 1px 2px rgba(15,23,42,.05);
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#0b1220; --card:#16202f; --text:#e7edf4; --muted:#8da2b8;
+      --accent:#2dd4bf; --accent-contrast:#06251f; --accent-soft:#143531;
+      --border:#26344a; --chip:#1e2a3e; --danger:#f87171;
+      --st-not:#9fb0c3;  --st-not-bg:#222e42;
+      --st-read:#fbbf24; --st-read-bg:#3b2d09;
+      --st-done:#34d399; --st-done-bg:#0b3327;
+      --shadow:0 1px 3px rgba(0,0,0,.45);
+    }
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
+  html,body{margin:0; padding:0}
+  body{
+    background:var(--bg); color:var(--text);
+    font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans Bengali","Helvetica Neue",sans-serif;
+    font-size:15px; line-height:1.45;
+  }
+  button,input,select,textarea{font:inherit; color:inherit}
+  main{max-width:680px; margin:0 auto; padding:0 14px 130px}
+
+  /* ---------- header / sticky search ---------- */
+  .brand{display:flex; align-items:center; gap:10px; padding:18px 2px 10px}
+  .brand .logo{width:34px;height:34px;border-radius:9px;background:var(--accent);display:flex;align-items:center;justify-content:center;flex:none}
+  .brand .logo svg{width:20px;height:20px}
+  .brand h1{font-size:20px; margin:0; font-weight:700; letter-spacing:.2px}
+  .sticky{position:sticky; top:0; z-index:20; background:var(--bg); padding:8px 0 10px; border-bottom:1px solid var(--border); margin:0 -14px; padding-left:14px; padding-right:14px}
+  .searchwrap{position:relative}
+  .searchwrap svg{position:absolute; left:12px; top:50%; transform:translateY(-50%); width:17px; height:17px; color:var(--muted); pointer-events:none}
+  #search{
+    width:100%; padding:11px 14px 11px 38px; border:1px solid var(--border);
+    border-radius:13px; background:var(--card); outline:none; font-size:16px;
+  }
+  #search:focus{border-color:var(--accent)}
+  .filters{display:flex; gap:8px; overflow-x:auto; padding:10px 0 2px; scrollbar-width:none}
+  .filters::-webkit-scrollbar{display:none}
+  .filters select{
+    appearance:none; -webkit-appearance:none; border:1px solid var(--border); background:var(--card);
+    border-radius:999px; padding:7px 26px 7px 13px; font-size:13px; font-weight:600; color:var(--text);
+    max-width:170px; text-overflow:ellipsis; white-space:nowrap; overflow:hidden; flex:none;
+    background-image:url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' stroke='%23889' stroke-width='1.6' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");
+    background-repeat:no-repeat; background-position:right 10px center;
+  }
+  .filters select.active{border-color:var(--accent); color:var(--accent); background-color:var(--accent-soft)}
+  .countline{display:flex; align-items:center; gap:10px; color:var(--muted); font-size:13px; padding:12px 2px 8px}
+  .countline b{color:var(--text)}
+  #clearFilters{margin-left:auto; border:none; background:none; color:var(--accent); font-weight:600; font-size:13px; padding:4px 6px; border-radius:8px; cursor:pointer; display:none}
+
+  /* ---------- book cards ---------- */
+  .card{background:var(--card); border:1px solid var(--border); border-radius:16px; box-shadow:var(--shadow)}
+  .book{padding:13px 14px; margin-bottom:10px; cursor:pointer}
+  .b-top{display:flex; align-items:flex-start; gap:10px}
+  .b-title{font-weight:700; font-size:16px; flex:1; min-width:0; overflow-wrap:anywhere}
+  .b-meta{color:var(--muted); font-size:13px; margin-top:3px; overflow-wrap:anywhere}
+  .b-chips{display:flex; flex-wrap:wrap; gap:6px; margin-top:9px}
+  .chip{background:var(--chip); border-radius:999px; padding:3px 10px; font-size:12px; font-weight:600; color:var(--muted)}
+  .chip.genre{background:var(--accent-soft); color:var(--accent)}
+  .status{flex:none; border:none; cursor:pointer; border-radius:999px; padding:4px 11px; font-size:12px; font-weight:700}
+  .st-not_started{background:var(--st-not-bg); color:var(--st-not)}
+  .st-reading{background:var(--st-read-bg); color:var(--st-read)}
+  .st-finished{background:var(--st-done-bg); color:var(--st-done)}
+  .empty{text-align:center; color:var(--muted); padding:54px 20px}
+  .empty .big{font-size:42px; margin-bottom:10px}
+  .empty h3{color:var(--text); margin:0 0 6px; font-size:17px}
+  .empty p{margin:0 0 14px; font-size:14px}
+
+  /* ---------- stats ---------- */
+  .statgrid{display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:10px}
+  .stat{padding:14px 15px}
+  .stat .lbl{font-size:12px; color:var(--muted); font-weight:600; text-transform:uppercase; letter-spacing:.4px}
+  .stat .val{font-size:22px; font-weight:800; margin-top:3px; overflow-wrap:anywhere}
+  .stat .sub{font-size:12px; color:var(--muted); margin-top:2px}
+  .section{padding:14px 15px; margin-bottom:10px}
+  .section h3{margin:0 0 4px; font-size:15px}
+  .section .hint{font-size:12px; color:var(--muted); margin-bottom:10px}
+  .progress{height:10px; border-radius:999px; background:var(--chip); overflow:hidden; margin:10px 0 6px}
+  .progress div{height:100%; background:var(--st-done); border-radius:999px; transition:width .3s}
+  .statusrow{display:flex; gap:8px; margin-top:10px}
+  .statusrow .pill{flex:1; text-align:center; border-radius:12px; padding:9px 4px; font-size:12px; font-weight:700}
+  .pill .n{display:block; font-size:19px; font-weight:800}
+  .grow{display:flex; align-items:center; gap:10px; padding:8px 0; border-bottom:1px solid var(--border); font-size:14px}
+  .grow:last-child{border-bottom:none}
+  .grow .nm{flex:1; min-width:0; overflow-wrap:anywhere}
+  .grow .ct{background:var(--accent-soft); color:var(--accent); font-weight:700; border-radius:999px; padding:2px 10px; font-size:12px; flex:none}
+  .grow .mn{color:var(--muted); font-size:12px; flex:none; min-width:64px; text-align:right}
+  details summary{color:var(--accent); font-weight:600; font-size:13px; cursor:pointer; padding:9px 0 3px; list-style:none}
+  details summary::-webkit-details-marker{display:none}
+
+  /* ---------- settings ---------- */
+  .set{padding:15px; margin-bottom:10px}
+  .set h3{margin:0 0 4px; font-size:15px}
+  .set p{margin:0 0 12px; color:var(--muted); font-size:13px}
+  .btnrow{display:flex; gap:8px; flex-wrap:wrap}
+  .btn{border:none; border-radius:12px; padding:11px 16px; font-weight:700; font-size:14px; cursor:pointer}
+  .btn-primary{background:var(--accent); color:var(--accent-contrast)}
+  .btn-soft{background:var(--accent-soft); color:var(--accent)}
+  .btn-ghost{background:none; color:var(--muted)}
+  .btn-danger{background:none; color:var(--danger); border:1px solid var(--danger)}
+  .pagetitle{font-size:20px; font-weight:800; padding:20px 2px 14px; margin:0}
+
+  /* ---------- bottom nav + fab ---------- */
+  nav{
+    position:fixed; left:0; right:0; bottom:0; z-index:30;
+    background:var(--card); border-top:1px solid var(--border);
+    display:flex; padding-bottom:env(safe-area-inset-bottom,0);
+  }
+  nav button{
+    flex:1; border:none; background:none; color:var(--muted); cursor:pointer;
+    display:flex; flex-direction:column; align-items:center; gap:2px; padding:8px 0 7px; font-size:11px; font-weight:600;
+  }
+  nav button svg{width:23px; height:23px}
+  nav button.on{color:var(--accent)}
+  #fab{
+    position:fixed; right:18px; bottom:calc(74px + env(safe-area-inset-bottom,0)); z-index:29;
+    width:58px; height:58px; border-radius:18px; border:none; background:var(--accent); color:var(--accent-contrast);
+    font-size:30px; line-height:1; cursor:pointer; box-shadow:0 6px 16px rgba(15,118,110,.4);
+    display:flex; align-items:center; justify-content:center;
+  }
+
+  /* ---------- sheet (add/edit) ---------- */
+  #backdrop{position:fixed; inset:0; background:rgba(7,12,20,.5); z-index:40; opacity:0; pointer-events:none; transition:opacity .22s}
+  #backdrop.show{opacity:1; pointer-events:auto}
+  #sheet{
+    position:fixed; left:0; right:0; bottom:0; z-index:41; background:var(--card);
+    border-radius:22px 22px 0 0; max-height:92vh; max-height:92dvh; overflow-y:auto;
+    padding:10px 18px calc(18px + env(safe-area-inset-bottom,0));
+    transform:translateY(105%); transition:transform .25s ease; max-width:680px; margin:0 auto;
+  }
+  #sheet.show{transform:translateY(0)}
+  .grab{width:42px; height:5px; border-radius:99px; background:var(--border); margin:4px auto 12px}
+  #sheetTitle{font-size:17px; font-weight:800; margin:0 0 14px}
+  .field{margin-bottom:12px}
+  .field label{display:block; font-size:12px; font-weight:700; color:var(--muted); margin-bottom:5px; text-transform:uppercase; letter-spacing:.4px}
+  .field input,.field select,.field textarea{
+    width:100%; padding:11px 13px; border:1px solid var(--border); border-radius:12px;
+    background:var(--bg); outline:none; font-size:16px;
+  }
+  .field input:focus,.field select:focus,.field textarea:focus{border-color:var(--accent)}
+  .field textarea{resize:vertical; min-height:54px}
+  .two{display:grid; grid-template-columns:1fr 1fr; gap:10px}
+  .sheetfoot{display:flex; align-items:center; gap:8px; margin-top:16px}
+  .sheetfoot .spacer{flex:1}
+
+  /* ---------- toast ---------- */
+  #toast{
+    position:fixed; left:50%; transform:translateX(-50%) translateY(8px);
+    bottom:calc(86px + env(safe-area-inset-bottom,0)); z-index:60;
+    background:#101826; color:#f0f4f8; padding:10px 18px; border-radius:999px;
+    font-size:13.5px; font-weight:600; opacity:0; pointer-events:none; transition:opacity .2s, transform .2s;
+    max-width:86vw; text-align:center; box-shadow:0 4px 14px rgba(0,0,0,.3);
+  }
+  #toast.show{opacity:1; transform:translateX(-50%) translateY(0)}
+  .hidden{display:none !important}
+</style>
+</head>
+<body>
+
+<main>
+  <!-- ================= LIBRARY ================= -->
+  <section id="view-library">
+    <div class="brand">
+      <div class="logo">
+        <svg viewBox="0 0 24 24" fill="none"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V4a2 2 0 0 0-2-2H6.5A2.5 2.5 0 0 0 4 4.5v15Z" fill="#fff" opacity=".92"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5H6.5A2.5 2.5 0 0 0 4 19.5Z" fill="#fbbf24"/></svg>
+      </div>
+      <h1>My Library</h1>
+    </div>
+
+    <div class="sticky">
+      <div class="searchwrap">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5" stroke-linecap="round"/></svg>
+        <input id="search" type="search" placeholder="Search book, writer, publisher…" autocomplete="off">
+      </div>
+      <div class="filters">
+        <select id="f-status"><option value="">All Status</option></select>
+        <select id="f-genre"><option value="">All Genres</option></select>
+        <select id="f-writer"><option value="">All Writers</option></select>
+        <select id="f-publisher"><option value="">All Publishers</option></select>
+        <select id="f-sort">
+          <option value="newest">Newest first</option>
+          <option value="oldest">Oldest first</option>
+          <option value="name">Title A–Z</option>
+          <option value="price-desc">Price: high → low</option>
+          <option value="price-asc">Price: low → high</option>
+          <option value="pages-desc">Pages: high → low</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="countline"><span id="countLine"></span><button id="clearFilters">✕ Clear filters</button></div>
+    <div id="bookList"></div>
+  </section>
+
+  <!-- ================= STATS ================= -->
+  <section id="view-stats" class="hidden">
+    <h2 class="pagetitle">📊 Statistics</h2>
+    <div id="statsBody"></div>
+  </section>
+
+  <!-- ================= SETTINGS ================= -->
+  <section id="view-settings" class="hidden">
+    <h2 class="pagetitle">⚙️ Settings</h2>
+
+    <div class="card set hidden" id="installCard">
+      <h3>📲 Install on your phone</h3>
+      <p>Add My Library to your home screen — it opens full-screen like a real app and works offline.</p>
+      <button class="btn btn-primary" id="btnInstall">Install App</button>
+    </div>
+
+    <div class="card set">
+      <h3>💾 Backup &amp; Restore</h3>
+      <p>Your books are stored only on this device. Export a backup file once in a while — if you ever change phones or clear browser data, you can restore everything from it.</p>
+      <div class="btnrow">
+        <button class="btn btn-primary" id="btnExport">Export Backup</button>
+        <button class="btn btn-soft" id="btnImportPick">Import Backup</button>
+        <input type="file" id="fileImport" accept=".json,application/json" class="hidden">
+      </div>
+    </div>
+
+    <div class="card set">
+      <h3>🗄️ Storage</h3>
+      <p id="storageStatus">Checking…</p>
+    </div>
+
+    <div class="card set">
+      <h3>⚠️ Danger Zone</h3>
+      <p>Permanently delete every book in your library. This cannot be undone.</p>
+      <button class="btn btn-danger" id="btnWipe">Delete All Data</button>
+    </div>
+
+    <div class="card set">
+      <h3>📚 My Library</h3>
+      <p style="margin:0">v1.0 · Works offline · All data stays on your device · Built with ❤️ for personal use</p>
+    </div>
+  </section>
+</main>
+
+<button id="fab" aria-label="Add book">+</button>
+
+<nav>
+  <button data-tab="library" class="on">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2Z"/></svg>
+    Library
+  </button>
+  <button data-tab="stats">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>
+    Stats
+  </button>
+  <button data-tab="settings">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1.03 1.56V21a2 2 0 1 1-4 0v-.09A1.7 1.7 0 0 0 8.98 19.4a1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.7 1.7 0 0 0 .34-1.87 1.7 1.7 0 0 0-1.56-1.03H3a2 2 0 1 1 0-4h.09A1.7 1.7 0 0 0 4.6 8.98a1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.7 1.7 0 0 0 1.87.34H9a1.7 1.7 0 0 0 1-1.55V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1.03 1.56 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.7 1.7 0 0 0-.34 1.87V9c.23.63.83 1.05 1.55 1.05H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.51.95Z"/></svg>
+    Settings
+  </button>
+</nav>
+
+<!-- ================= ADD / EDIT SHEET ================= -->
+<div id="backdrop"></div>
+<div id="sheet" role="dialog" aria-modal="true">
+  <div class="grab"></div>
+  <h3 id="sheetTitle">Add Book</h3>
+  <form id="bookForm" autocomplete="off">
+    <input type="hidden" id="b-id">
+    <div class="field">
+      <label for="b-name">Book Name *</label>
+      <input id="b-name" type="text" placeholder="e.g. Shonkhonil Karagar" required>
+    </div>
+    <div class="field">
+      <label for="b-writer">Writer</label>
+      <input id="b-writer" type="text" list="dl-writers" placeholder="e.g. Humayun Ahmed">
+      <datalist id="dl-writers"></datalist>
+    </div>
+    <div class="two">
+      <div class="field">
+        <label for="b-publisher">Publisher</label>
+        <input id="b-publisher" type="text" list="dl-publishers" placeholder="e.g. Anyaprokash">
+        <datalist id="dl-publishers"></datalist>
+      </div>
+      <div class="field">
+        <label for="b-genre">Genre</label>
+        <input id="b-genre" type="text" list="dl-genres" placeholder="e.g. Novel">
+        <datalist id="dl-genres"></datalist>
+      </div>
+    </div>
+    <div class="two">
+      <div class="field">
+        <label for="b-pages">Pages</label>
+        <input id="b-pages" type="number" min="0" inputmode="numeric" placeholder="e.g. 224">
+      </div>
+      <div class="field">
+        <label for="b-price">Price (৳)</label>
+        <input id="b-price" type="number" min="0" step="any" inputmode="decimal" placeholder="e.g. 350">
+      </div>
+    </div>
+    <div class="field">
+      <label for="b-status">Reading Status</label>
+      <select id="b-status">
+        <option value="not_started">Not Started</option>
+        <option value="reading">Reading</option>
+        <option value="finished">Finished</option>
+      </select>
+    </div>
+    <div class="field">
+      <label for="b-notes">Notes</label>
+      <textarea id="b-notes" rows="2" placeholder="Anything you want to remember…"></textarea>
+    </div>
+    <div class="sheetfoot">
+      <button type="button" class="btn btn-danger hidden" id="btnDelete">Delete</button>
+      <span class="spacer"></span>
+      <button type="button" class="btn btn-ghost" id="btnCancel">Cancel</button>
+      <button type="submit" class="btn btn-primary">Save Book</button>
+    </div>
+  </form>
+</div>
+
+<div id="toast"></div>
+
+<script>
+"use strict";
+
+/* ---------------- data ---------------- */
+const KEY = "myLibrary.books.v1";
+let books = load();
+
+function load(){
+  try{
+    const raw = localStorage.getItem(KEY);
+    const arr = raw ? JSON.parse(raw) : [];
+    return Array.isArray(arr) ? arr : [];
+  }catch(e){ return []; }
+}
+function save(){
+  try{ localStorage.setItem(KEY, JSON.stringify(books)); }
+  catch(e){ toast("⚠️ Could not save — storage unavailable"); }
+}
+function uid(){
+  return (crypto && crypto.randomUUID) ? crypto.randomUUID()
+    : Date.now().toString(36) + Math.random().toString(36).slice(2,10);
+}
+
+const STATUS = {
+  not_started: "Not Started",
+  reading:     "Reading",
+  finished:    "Finished"
+};
+const NEXT_STATUS = { not_started:"reading", reading:"finished", finished:"not_started" };
+const PRESET_GENRES = ["Novel","Story","Poetry","Science Fiction","Fantasy","Thriller","Mystery","Detective","History","Biography","Autobiography","Religion","Self-Help","Science","Philosophy","Psychology","Children","Comics","Academic","Translation","Essay","Travel","Politics","Liberation War","Classic"];
+
+/* ---------------- helpers ---------------- */
+const $ = id => document.getElementById(id);
+function esc(s){
+  return String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+}
+function money(v){
+  if (v == null || isNaN(v)) return null;
+  return "৳" + Number(v).toLocaleString("en-IN");
+}
+function field(b, f){ return String(b[f] || "").trim(); }
+function uniqueCounts(f){
+  const m = new Map();
+  for (const b of books){
+    const v = field(b, f);
+    if (!v) continue;
+    m.set(v, (m.get(v) || 0) + 1);
+  }
+  return [...m.entries()].sort((a,z) => a[0].localeCompare(z[0]));
+}
+
+let toastTimer = null;
+function toast(msg){
+  const t = $("toast");
+  t.textContent = msg;
+  t.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove("show"), 2200);
+}
+
+/* ---------------- filters ---------------- */
+const filters = { q:"", status:"", genre:"", writer:"", publisher:"", sort:"newest" };
+
+function filteredBooks(){
+  const q = filters.q.trim().toLowerCase();
+  let out = books.filter(b => {
+    if (filters.status && b.status !== filters.status) return false;
+    if (filters.genre && field(b,"genre") !== filters.genre) return false;
+    if (filters.writer && field(b,"writer") !== filters.writer) return false;
+    if (filters.publisher && field(b,"publisher") !== filters.publisher) return false;
+    if (q){
+      const hay = [b.name, b.writer, b.publisher, b.genre].join(" ").toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+  const by = {
+    "newest":     (a,z) => (z.addedAt||"").localeCompare(a.addedAt||""),
+    "oldest":     (a,z) => (a.addedAt||"").localeCompare(z.addedAt||""),
+    "name":       (a,z) => String(a.name||"").localeCompare(String(z.name||"")),
+    "price-desc": (a,z) => (+z.price||0) - (+a.price||0),
+    "price-asc":  (a,z) => (+a.price||0) - (+z.price||0),
+    "pages-desc": (a,z) => (+z.pages||0) - (+a.pages||0)
+  };
+  out.sort(by[filters.sort] || by.newest);
+  return out;
+}
+function anyFilterActive(){
+  return !!(filters.q.trim() || filters.status || filters.genre || filters.writer || filters.publisher);
+}
+
+/* ---------------- render: filter options ---------------- */
+function fillSelect(sel, allLabel, entries, current){
+  let html = `<option value="">${allLabel}</option>`;
+  for (const [name, count] of entries){
+    html += `<option value="${esc(name)}">${esc(name)} (${count})</option>`;
+  }
+  sel.innerHTML = html;
+  sel.value = entries.some(e => e[0] === current) ? current : "";
+}
+function renderFilterOptions(){
+  const statusCounts = { not_started:0, reading:0, finished:0 };
+  for (const b of books) if (statusCounts[b.status] != null) statusCounts[b.status]++;
+  $("f-status").innerHTML =
+    `<option value="">All Status</option>` +
+    Object.keys(STATUS).map(k => `<option value="${k}">${STATUS[k]} (${statusCounts[k]})</option>`).join("");
+  $("f-status").value = filters.status;
+
+  fillSelect($("f-genre"),     "All Genres",     uniqueCounts("genre"),     filters.genre);
+  fillSelect($("f-writer"),    "All Writers",    uniqueCounts("writer"),    filters.writer);
+  fillSelect($("f-publisher"), "All Publishers", uniqueCounts("publisher"), filters.publisher);
+  filters.genre     = $("f-genre").value;
+  filters.writer    = $("f-writer").value;
+  filters.publisher = $("f-publisher").value;
+
+  for (const id of ["f-status","f-genre","f-writer","f-publisher"]){
+    $(id).classList.toggle("active", !!$(id).value);
+  }
+
+  // datalists for the form
+  $("dl-writers").innerHTML    = uniqueCounts("writer").map(e => `<option value="${esc(e[0])}">`).join("");
+  $("dl-publishers").innerHTML = uniqueCounts("publisher").map(e => `<option value="${esc(e[0])}">`).join("");
+  const genres = new Set(PRESET_GENRES);
+  for (const [g] of uniqueCounts("genre")) genres.add(g);
+  $("dl-genres").innerHTML = [...genres].sort((a,z)=>a.localeCompare(z)).map(g => `<option value="${esc(g)}">`).join("");
+}
+
+/* ---------------- render: book list ---------------- */
+function bookCard(b){
+  const meta = [field(b,"writer"), field(b,"publisher")].filter(Boolean).join(" · ");
+  const chips = [];
+  if (field(b,"genre")) chips.push(`<span class="chip genre">${esc(b.genre)}</span>`);
+  if (+b.pages > 0)     chips.push(`<span class="chip">${(+b.pages).toLocaleString("en-IN")} pages</span>`);
+  const m = money(b.price);
+  if (m)                chips.push(`<span class="chip">${m}</span>`);
+  if (field(b,"notes")) chips.push(`<span class="chip" title="${esc(b.notes)}">📝</span>`);
+  return `<div class="card book" data-id="${b.id}">
+    <div class="b-top">
+      <div class="b-title">${esc(b.name)}</div>
+      <button class="status st-${b.status}" data-id="${b.id}" title="Tap to change status">${STATUS[b.status] || ""}</button>
+    </div>
+    ${meta ? `<div class="b-meta">${esc(meta)}</div>` : ""}
+    ${chips.length ? `<div class="b-chips">${chips.join("")}</div>` : ""}
+  </div>`;
+}
+
+function renderList(){
+  const list = filteredBooks();
+  const total = books.length;
+  const sumPrice = list.reduce((s,b) => s + (+b.price || 0), 0);
+
+  let count;
+  if (!total)                     count = "No books yet";
+  else if (list.length === total) count = `<b>${total}</b> book${total>1?"s":""} · ${money(sumPrice) || "৳0"} total`;
+  else                            count = `<b>${list.length}</b> of ${total} books · ${money(sumPrice) || "৳0"}`;
+  $("countLine").innerHTML = count;
+  $("clearFilters").style.display = anyFilterActive() ? "block" : "none";
+
+  if (!total){
+    $("bookList").innerHTML = `<div class="empty">
+      <div class="big">📚</div>
+      <h3>Your library is empty</h3>
+      <p>Tap the <b>+</b> button below to add your first book.</p>
+    </div>`;
+    return;
+  }
+  if (!list.length){
+    $("bookList").innerHTML = `<div class="empty">
+      <div class="big">🔍</div>
+      <h3>No books match</h3>
+      <p>Try a different search or clear the filters.</p>
+      <button class="btn btn-soft" onclick="clearAllFilters()">Clear filters</button>
+    </div>`;
+    return;
+  }
+  $("bookList").innerHTML = list.map(bookCard).join("");
+}
+
+function clearAllFilters(){
+  filters.q = filters.status = filters.genre = filters.writer = filters.publisher = "";
+  $("search").value = "";
+  renderFilterOptions();
+  renderList();
+}
+
+/* ---------------- render: stats ---------------- */
+function groupRows(f){
+  const m = new Map();
+  for (const b of books){
+    const k = field(b, f) || "(Not set)";
+    const g = m.get(k) || { count:0, money:0 };
+    g.count++; g.money += (+b.price || 0);
+    m.set(k, g);
+  }
+  return [...m.entries()].sort((a,z) => z[1].count - a[1].count || a[0].localeCompare(z[0]));
+}
+function groupSection(title, icon, f){
+  const rows = groupRows(f);
+  if (!rows.length) return "";
+  const row = ([name, g]) =>
+    `<div class="grow"><span class="nm">${esc(name)}</span><span class="ct">${g.count} book${g.count>1?"s":""}</span><span class="mn">${money(g.money) || ""}</span></div>`;
+  const head = rows.slice(0, 8).map(row).join("");
+  const rest = rows.slice(8);
+  const more = rest.length
+    ? `<details><summary>Show all ${rows.length}</summary>${rest.map(row).join("")}</details>` : "";
+  return `<div class="card section"><h3>${icon} ${title}</h3><div class="hint">${rows.length} total</div>${head}${more}</div>`;
+}
+
+function renderStats(){
+  const total = books.length;
+  if (!total){
+    $("statsBody").innerHTML = `<div class="empty"><div class="big">📊</div><h3>No stats yet</h3><p>Add some books first — totals, money and writer breakdowns will appear here.</p></div>`;
+    return;
+  }
+  const sumPrice = books.reduce((s,b) => s + (+b.price || 0), 0);
+  const sumPages = books.reduce((s,b) => s + (+b.pages || 0), 0);
+  const c = { not_started:0, reading:0, finished:0 };
+  for (const b of books) if (c[b.status] != null) c[b.status]++;
+  const pct = Math.round(c.finished / total * 100);
+
+  $("statsBody").innerHTML = `
+    <div class="statgrid">
+      <div class="card stat"><div class="lbl">Total Books</div><div class="val">${total.toLocaleString("en-IN")}</div></div>
+      <div class="card stat"><div class="lbl">Total Value</div><div class="val">${money(sumPrice) || "৳0"}</div></div>
+      <div class="card stat"><div class="lbl">Total Pages</div><div class="val">${sumPages.toLocaleString("en-IN")}</div></div>
+      <div class="card stat"><div class="lbl">Finished</div><div class="val">${pct}%</div><div class="sub">${c.finished} of ${total} books</div></div>
+    </div>
+    <div class="card section">
+      <h3>📖 Reading Progress</h3>
+      <div class="progress"><div style="width:${pct}%"></div></div>
+      <div class="statusrow">
+        <span class="pill st-not_started"><span class="n">${c.not_started}</span>Not Started</span>
+        <span class="pill st-reading"><span class="n">${c.reading}</span>Reading</span>
+        <span class="pill st-finished"><span class="n">${c.finished}</span>Finished</span>
+      </div>
+    </div>
+    ${groupSection("By Writer", "✍️", "writer")}
+    ${groupSection("By Genre", "🏷️", "genre")}
+    ${groupSection("By Publisher", "🏢", "publisher")}
+  `;
+}
+
+/* ---------------- add / edit sheet ---------------- */
+let sheetOpen = false;
+
+function openSheet(book){
+  $("sheetTitle").textContent = book ? "Edit Book" : "Add Book";
+  $("b-id").value        = book ? book.id : "";
+  $("b-name").value      = book ? (book.name || "") : "";
+  $("b-writer").value    = book ? (book.writer || "") : "";
+  $("b-publisher").value = book ? (book.publisher || "") : "";
+  $("b-genre").value     = book ? (book.genre || "") : "";
+  $("b-pages").value     = book && book.pages != null ? book.pages : "";
+  $("b-price").value     = book && book.price != null ? book.price : "";
+  $("b-status").value    = book ? (book.status || "not_started") : "not_started";
+  $("b-notes").value     = book ? (book.notes || "") : "";
+  $("btnDelete").classList.toggle("hidden", !book);
+
+  $("backdrop").classList.add("show");
+  $("sheet").classList.add("show");
+  document.body.style.overflow = "hidden";
+  sheetOpen = true;
+  history.pushState({ sheet:true }, "");
+  if (!book) setTimeout(() => $("b-name").focus(), 260);
+}
+function requestCloseSheet(){ if (sheetOpen) history.back(); }
+function hideSheetNow(){
+  $("backdrop").classList.remove("show");
+  $("sheet").classList.remove("show");
+  document.body.style.overflow = "";
+  sheetOpen = false;
+}
+window.addEventListener("popstate", () => { if (sheetOpen) hideSheetNow(); });
+
+function handleSave(e){
+  e.preventDefault();
+  const name = $("b-name").value.trim();
+  if (!name){ toast("Book name is required"); $("b-name").focus(); return; }
+
+  const pages = parseInt($("b-pages").value, 10);
+  const price = parseFloat($("b-price").value);
+  const data = {
+    name,
+    writer:    $("b-writer").value.trim(),
+    publisher: $("b-publisher").value.trim(),
+    genre:     $("b-genre").value.trim(),
+    pages:     isNaN(pages) || pages < 0 ? null : pages,
+    price:     isNaN(price) || price < 0 ? null : price,
+    status:    $("b-status").value,
+    notes:     $("b-notes").value.trim()
+  };
+
+  const id = $("b-id").value;
+  if (id){
+    const b = books.find(x => x.id === id);
+    if (b){ Object.assign(b, data, { updatedAt: new Date().toISOString() }); }
+    toast("Book updated ✓");
+  } else {
+    books.push(Object.assign({ id: uid(), addedAt: new Date().toISOString() }, data));
+    toast("Book added ✓");
+  }
+  save();
+  requestCloseSheet();
+  renderAll();
+}
+
+function handleDelete(){
+  const id = $("b-id").value;
+  const b = books.find(x => x.id === id);
+  if (!b) return;
+  if (!confirm(`Delete "${b.name}" from your library?`)) return;
+  books = books.filter(x => x.id !== id);
+  save();
+  requestCloseSheet();
+  renderAll();
+  toast("Book deleted");
+}
+
+/* ---------------- backup ---------------- */
+function exportBackup(){
+  if (!books.length){ toast("Nothing to export yet"); return; }
+  const payload = { app:"My Library", version:1, exportedAt:new Date().toISOString(), books };
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type:"application/json" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "my-library-backup-" + new Date().toISOString().slice(0,10) + ".json";
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  toast("Backup exported ✓");
+}
+
+function importBackup(file){
+  const reader = new FileReader();
+  reader.onload = () => {
+    try{
+      const data = JSON.parse(reader.result);
+      const arr = Array.isArray(data) ? data : data.books;
+      if (!Array.isArray(arr)) throw new Error("bad format");
+      const clean = arr.filter(b => b && typeof b === "object" && String(b.name || "").trim())
+        .map(b => ({
+          id: b.id || uid(),
+          name: String(b.name).trim(),
+          writer: String(b.writer || "").trim(),
+          publisher: String(b.publisher || "").trim(),
+          genre: String(b.genre || "").trim(),
+          pages: (+b.pages > 0) ? Math.round(+b.pages) : null,
+          price: (+b.price >= 0 && b.price !== "" && b.price != null) ? +b.price : null,
+          status: STATUS[b.status] ? b.status : "not_started",
+          notes: String(b.notes || "").trim(),
+          addedAt: b.addedAt || new Date().toISOString()
+        }));
+      if (!clean.length) throw new Error("no books");
+      if (!confirm(`Import ${clean.length} books? This will REPLACE your current ${books.length} books.`)) return;
+      books = clean;
+      save();
+      renderAll();
+      toast(`Imported ${clean.length} books ✓`);
+    }catch(err){
+      toast("⚠️ Invalid backup file");
+    }
+  };
+  reader.readAsText(file);
+}
+
+function wipeAll(){
+  if (!books.length){ toast("Library is already empty"); return; }
+  if (!confirm(`Delete ALL ${books.length} books permanently?`)) return;
+  if (!confirm("Are you absolutely sure? Last chance!")) return;
+  books = [];
+  save();
+  renderAll();
+  toast("All data deleted");
+}
+
+/* ---------------- storage info ---------------- */
+async function renderStorageStatus(){
+  const el = $("storageStatus");
+  let txt = "";
+  try{
+    if (navigator.storage && navigator.storage.persisted){
+      const persisted = await navigator.storage.persisted();
+      txt += persisted
+        ? "✅ Persistent storage is ON — your data is protected from automatic cleanup."
+        : "Storage works, but install the app (Add to Home Screen) for the strongest data protection.";
+      if (navigator.storage.estimate){
+        const est = await navigator.storage.estimate();
+        if (est && est.usage != null) txt += ` Using ~${Math.max(1, Math.round(est.usage/1024))} KB.`;
+      }
+    } else {
+      txt = "Data is saved in this browser on this device.";
+    }
+  }catch(e){ txt = "Data is saved in this browser on this device."; }
+  el.textContent = txt + ` ${books.length} book${books.length===1?"":"s"} stored.`;
+}
+
+/* ---------------- tabs ---------------- */
+function switchTab(name){
+  for (const btn of document.querySelectorAll("nav button")){
+    btn.classList.toggle("on", btn.dataset.tab === name);
+  }
+  $("view-library").classList.toggle("hidden", name !== "library");
+  $("view-stats").classList.toggle("hidden", name !== "stats");
+  $("view-settings").classList.toggle("hidden", name !== "settings");
+  $("fab").style.display = name === "library" ? "flex" : "none";
+  if (name === "stats") renderStats();
+  if (name === "settings") renderStorageStatus();
+  window.scrollTo(0, 0);
+}
+
+function renderAll(){
+  renderFilterOptions();
+  renderList();
+  renderStats();
+}
+
+/* ---------------- install prompt ---------------- */
+let deferredPrompt = null;
+window.addEventListener("beforeinstallprompt", e => {
+  e.preventDefault();
+  deferredPrompt = e;
+  $("installCard").classList.remove("hidden");
+});
+window.addEventListener("appinstalled", () => {
+  $("installCard").classList.add("hidden");
+  deferredPrompt = null;
+  toast("App installed 🎉");
+});
+
+/* ---------------- events ---------------- */
+$("search").addEventListener("input", e => { filters.q = e.target.value; renderList(); });
+for (const [id, key] of [["f-status","status"],["f-genre","genre"],["f-writer","writer"],["f-publisher","publisher"]]){
+  $(id).addEventListener("change", e => {
+    filters[key] = e.target.value;
+    e.target.classList.toggle("active", !!e.target.value);
+    renderList();
+  });
+}
+$("f-sort").addEventListener("change", e => { filters.sort = e.target.value; renderList(); });
+$("clearFilters").addEventListener("click", clearAllFilters);
+$("fab").addEventListener("click", () => openSheet(null));
+$("bookForm").addEventListener("submit", handleSave);
+$("btnCancel").addEventListener("click", requestCloseSheet);
+$("btnDelete").addEventListener("click", handleDelete);
+$("backdrop").addEventListener("click", requestCloseSheet);
+document.addEventListener("keydown", e => { if (e.key === "Escape") requestCloseSheet(); });
+
+$("bookList").addEventListener("click", e => {
+  const st = e.target.closest(".status");
+  if (st){
+    e.stopPropagation();
+    const b = books.find(x => x.id === st.dataset.id);
+    if (b){
+      b.status = NEXT_STATUS[b.status] || "not_started";
+      save();
+      renderAll();
+      toast(STATUS[b.status]);
+    }
+    return;
+  }
+  const card = e.target.closest(".book");
+  if (card){
+    const b = books.find(x => x.id === card.dataset.id);
+    if (b) openSheet(b);
+  }
+});
+
+document.querySelector("nav").addEventListener("click", e => {
+  const btn = e.target.closest("button[data-tab]");
+  if (btn) switchTab(btn.dataset.tab);
+});
+
+$("btnExport").addEventListener("click", exportBackup);
+$("btnImportPick").addEventListener("click", () => $("fileImport").click());
+$("fileImport").addEventListener("change", e => {
+  if (e.target.files && e.target.files[0]) importBackup(e.target.files[0]);
+  e.target.value = "";
+});
+$("btnWipe").addEventListener("click", wipeAll);
+$("btnInstall").addEventListener("click", async () => {
+  if (!deferredPrompt) return;
+  deferredPrompt.prompt();
+  await deferredPrompt.userChoice;
+  deferredPrompt = null;
+});
+
+/* ---------------- init ---------------- */
+renderAll();
+if (navigator.storage && navigator.storage.persist){
+  navigator.storage.persist().catch(() => {});
+}
+if ("serviceWorker" in navigator && location.protocol.indexOf("http") === 0){
+  window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
+}
+</script>
+</body>
+</html>
